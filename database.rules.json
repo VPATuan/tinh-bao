@@ -1,0 +1,1 @@
+{"rules":{"intel":{".read":"auth != null",".write":"auth != null","$i":{".validate":"$i.matches(/^(0|[1-9]|1[0-6])$/) && newData.isBoolean()"}}}}
