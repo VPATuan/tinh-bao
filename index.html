@@ -1,10 +1,318 @@
-<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tình báo liên minh</title><style>*{box-sizing:border-box}body{margin:0;background:#eaf3f8;color:#17354b;font:16px system-ui}main{max-width:580px;margin:auto;padding:20px}header{background:#075985;color:white;padding:24px;border-radius:16px}h1{font-size:24px;margin:0 0 12px}progress{width:100%;accent-color:#22c55e}section{background:white;border-radius:12px;margin-top:16px;overflow:hidden}label{display:flex;align-items:center;justify-content:space-between;padding:15px;border-bottom:1px solid #e2e8f0;gap:12px}label:has(input:checked){background:#dcfce7;color:#166534}input{width:24px;height:24px;accent-color:#16a34a}button{width:100%;padding:13px;margin-top:16px;border:1px solid #94a3b8;background:white;border-radius:10px;font:inherit}small{display:block;margin-top:10px}</style><main><header><h1>🌊 Tình báo liên minh</h1><div id="count">0/17</div><progress id="bar" max="17" value="0"></progress><small id="status">Đang kết nối...</small></header><section id="list"></section><button id="reset">Reset tình báo</button></main><script type="module">
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import { getDatabase, ref, onValue, set } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
-import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tình báo liên minh</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: #eaf3f8;
+    color: #17354b;
+    font: 16px system-ui;
+}
+
+main {
+    max-width: 680px;
+    margin: auto;
+    padding: 16px;
+}
+
+header {
+    background: #075985;
+    color: white;
+    padding: 24px;
+    border-radius: 16px;
+}
+
+h1 {
+    font-size: 24px;
+    margin: 0 0 12px;
+}
+
+progress {
+    width: 100%;
+    accent-color: #22c55e;
+}
+
+small {
+    display: block;
+    margin-top: 10px;
+}
+
+section {
+    background: white;
+    border-radius: 12px;
+    margin-top: 16px;
+    overflow: hidden;
+}
+
+.place-row {
+    display: grid;
+    grid-template-columns: 1fr minmax(90px, 35%) 24px;
+    align-items: center;
+    gap: 10px;
+    padding: 15px 12px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.place-row:has(input[type="checkbox"]:checked) {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.note {
+    width: 100%;
+    min-width: 0;
+    padding: 9px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: white;
+    color: #17354b;
+    font: inherit;
+    font-size: 14px;
+}
+
+input[type="checkbox"] {
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    accent-color: #16a34a;
+    cursor: pointer;
+}
+
+button {
+    width: 100%;
+    padding: 13px;
+    margin-top: 16px;
+    border: 1px solid #94a3b8;
+    background: white;
+    border-radius: 10px;
+    font: inherit;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.5;
+}
+
+.table-head {
+    font-size: 13px;
+    font-weight: bold;
+    background: #dbeafe;
+}
+
+@media (max-width: 480px) {
+    .place-row {
+        font-size: 14px;
+        gap: 8px;
+    }
+
+    .note {
+        font-size: 13px;
+        padding: 8px 5px;
+    }
+}
+</style>
+</head>
+
+<body>
+<main>
+    <header>
+        <h1>🌊 Tình báo liên minh</h1>
+        <div id="count">0/17 địa điểm</div>
+        <progress id="bar" max="17" value="0"></progress>
+        <small id="status">Đang kết nối...</small>
+        <small>Điền tên hoặc ghi chú nếu muốn.</small>
+    </header>
+
+    <section>
+        <div class="place-row table-head">
+            <span>Địa điểm</span>
+            <span>Tên / Ghi chú</span>
+            <span>✓</span>
+        </div>
+        <div id="list"></div>
+    </section>
+
+    <button id="reset">Reset tình báo</button>
+</main>
+
+<script type="module">
+import { initializeApp }
+from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+
+import { getDatabase, ref, onValue, set, update }
+from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
+
+import { getAuth, signInAnonymously }
+from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+
 import { firebaseConfig } from './config.js';
-const names=['Cứ Điểm G3','Đảo Sunny','Trại J3','Cứ Điểm D6','Cứ Điểm G6','Cảng Windrest','Trại A3','Cứ Điểm D3','Thị Trấn Thung Lũng','Trại G9','Trại A6','Trại D0','Vịnh Rust','Chốn Trú Ẩn Dưới Nước','Trại G0','Trại J6','Trại D9'];
-const list=document.querySelector('#list'), status=document.querySelector('#status'), reset=document.querySelector('#reset');let db,ready=false,state={};const boxes=names.map((name,i)=>{const l=document.createElement('label'),s=document.createElement('span'),b=document.createElement('input');s.textContent=name;b.type='checkbox';b.disabled=true;b.setAttribute('aria-label',name);l.append(s,b);list.append(l);b.onchange=async()=>{try{await set(ref(db,'intel/'+i),b.checked)}catch(e){b.checked=!!state[i];status.textContent='Không lưu được: '+e.message}};return b});reset.disabled=true;
-function render(){boxes.forEach((b,i)=>{b.checked=state[i]===true;b.disabled=!ready});const n=boxes.filter(b=>b.checked).length;document.querySelector('#count').textContent=n+'/17 địa điểm · '+Math.round(n/17*100)+'%';document.querySelector('#bar').value=n;reset.disabled=!ready}
-try{const app=initializeApp(firebaseConfig);db=getDatabase(app);await signInAnonymously(getAuth(app));onValue(ref(db,'intel'),s=>{state=s.val()||{};ready=true;render()},e=>{status.textContent=e.message});onValue(ref(db,'.info/connected'),s=>{status.textContent=s.val()?'Đã kết nối · Đồng bộ trực tiếp':'Mất kết nối · Đang thử lại'});reset.onclick=async()=>{if(confirm('Bỏ tích toàn bộ 17 địa điểm?'))try{await set(ref(db,'intel'),null)}catch(e){status.textContent=e.message}}}catch(e){status.textContent='Chưa cấu hình Firebase hoặc lỗi kết nối: '+e.message}
-</script></html>
+
+const names = [
+    'Cứ Điểm G3',
+    'Đảo Sunny',
+    'Trại J3',
+    'Cứ Điểm D6',
+    'Cứ Điểm G6',
+    'Cảng Windrest',
+    'Trại A3',
+    'Cứ Điểm D3',
+    'Thị Trấn Thung Lũng',
+    'Trại G9',
+    'Trại A6',
+    'Trại D0',
+    'Vịnh Rust',
+    'Chốn Trú Ẩn Dưới Nước',
+    'Trại G0',
+    'Trại J6',
+    'Trại D9'
+];
+
+const list = document.querySelector('#list');
+const status = document.querySelector('#status');
+const reset = document.querySelector('#reset');
+
+let db;
+let ready = false;
+let state = {};
+let notes = {};
+let intelLoaded = false;
+let notesLoaded = false;
+
+const rows = names.map((name, i) => {
+    const row = document.createElement('div');
+    row.className = 'place-row';
+
+    const label = document.createElement('span');
+    label.textContent = name;
+
+    const note = document.createElement('input');
+    note.type = 'text';
+    note.className = 'note';
+    note.placeholder = 'Tùy chọn';
+    note.maxLength = 100;
+    note.disabled = true;
+    note.setAttribute('aria-label', 'Ghi chú ' + name);
+
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.disabled = true;
+    box.setAttribute('aria-label', name);
+
+    row.append(label, note, box);
+    list.append(row);
+
+    box.onchange = async () => {
+        try {
+            await set(ref(db, 'intel/' + i), box.checked);
+        } catch (e) {
+            box.checked = state[i] === true;
+            status.textContent = 'Không lưu được: ' + e.message;
+        }
+    };
+
+    note.onchange = async () => {
+        try {
+            const value = note.value.trim();
+            await set(ref(db, 'notes/' + i), value || null);
+        } catch (e) {
+            note.value = notes[i] || '';
+            status.textContent = 'Không lưu được ghi chú: ' + e.message;
+        }
+    };
+
+    note.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+            note.blur();
+        }
+    });
+
+    note.addEventListener('blur', () => {
+        if (note.value.trim() === (notes[i] || '')) {
+            note.value = notes[i] || '';
+        }
+    });
+
+    return { box, note };
+});
+
+reset.disabled = true;
+
+function render() {
+    ready = intelLoaded && notesLoaded;
+
+    rows.forEach(({ box, note }, i) => {
+        box.checked = state[i] === true;
+        box.disabled = !ready;
+        note.disabled = !ready;
+
+        if (document.activeElement !== note) {
+            note.value = notes[i] || '';
+        }
+    });
+
+    const n = rows.filter(r => r.box.checked).length;
+
+    document.querySelector('#count').textContent =
+        n + '/17 địa điểm · ' +
+        Math.round(n / 17 * 100) + '%';
+
+    document.querySelector('#bar').value = n;
+    reset.disabled = !ready;
+}
+
+try {
+    const app = initializeApp(firebaseConfig);
+    db = getDatabase(app);
+
+    await signInAnonymously(getAuth(app));
+
+    onValue(ref(db, 'intel'), snapshot => {
+        state = snapshot.val() || {};
+        intelLoaded = true;
+        render();
+    }, e => {
+        status.textContent = e.message;
+    });
+
+    onValue(ref(db, 'notes'), snapshot => {
+        notes = snapshot.val() || {};
+        notesLoaded = true;
+        render();
+    }, e => {
+        status.textContent = 'Lỗi ghi chú: ' + e.message;
+    });
+
+    onValue(ref(db, '.info/connected'), snapshot => {
+        status.textContent = snapshot.val()
+            ? 'Đã kết nối · Đồng bộ trực tiếp'
+            : 'Mất kết nối · Đang thử lại';
+    });
+
+    reset.onclick = async () => {
+        if (!confirm('Xóa toàn bộ dấu tích và ghi chú?')) {
+            return;
+        }
+
+        try {
+            await update(ref(db), {
+                intel: null,
+                notes: null
+            });
+        } catch (e) {
+            status.textContent = e.message;
+        }
+    };
+
+} catch (e) {
+    status.textContent = 'Lỗi kết nối Firebase: ' + e.message;
+}
+</script>
+</body>
+</html>
