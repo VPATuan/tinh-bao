@@ -1,1 +1,18 @@
-{"rules":{"intel":{".read":"auth != null",".write":"auth != null","$i":{".validate":"$i.matches(/^(0|[1-9]|1[0-6])$/) && newData.isBoolean()"}}}}
+{
+  "rules": {
+    "intel": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$id": {
+        ".validate": "$id.matches(/^([0-9]|1[0-6])$/) && newData.isBoolean()"
+      }
+    },
+    "notes": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$id": {
+        ".validate": "$id.matches(/^([0-9]|1[0-6])$/) && newData.isString() && newData.val().length <= 100"
+      }
+    }
+  }
+}
